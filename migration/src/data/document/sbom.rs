@@ -1,16 +1,23 @@
 use super::Document;
-use anyhow::{anyhow, bail};
-use bytes::BytesMut;
-use futures_util::TryStreamExt;
+use bytes::Bytes;
 use sea_orm::prelude::*;
-use trustify_common::id::Id;
-use trustify_entity::{sbom, source_document};
-use trustify_module_storage::service::{StorageBackend, StorageKey};
+use trustify_entity::sbom;
+use trustify_module_storage::service::StorageBackend;
 
 #[allow(clippy::large_enum_variant)]
 pub enum Sbom {
     CycloneDx(serde_cyclonedx::cyclonedx::v_1_6::CycloneDx),
     Spdx(spdx_rs::models::SPDX),
+    Other(Bytes),
+}
+
+impl From<Bytes> for Sbom {
+    fn from(value: Bytes) -> Self {
+        serde_json::from_slice(&value)
+            .map(Sbom::Spdx)
+            .or_else(|_| serde_json::from_slice(&value).map(Sbom::CycloneDx))
+            .unwrap_or_else(|_err| Sbom::Other(value))
+    }
 }
 
 impl Document for Sbom {
@@ -25,31 +32,6 @@ impl Document for Sbom {
         S: StorageBackend + Send + Sync,
         C: ConnectionTrait,
     {
-        let source = model.find_related(source_document::Entity).one(tx).await?;
-
-        let Some(source) = source else {
-            bail!("Missing source document ID for SBOM: {}", model.sbom_id);
-        };
-
-        let stream = storage
-            .retrieve(
-                StorageKey::try_from(Id::Sha256(source.sha256))
-                    .map_err(|err| anyhow!("Invalid ID: {err}"))?,
-            )
-            .await
-            .map_err(|err| anyhow!("Failed to retrieve document: {err}"))?
-            .ok_or_else(|| anyhow!("Missing source document for SBOM: {}", model.sbom_id))?;
-
-        stream
-            .try_collect::<BytesMut>()
-            .await
-            .map_err(|err| anyhow!("Failed to collect bytes: {err}"))
-            .map(|bytes| bytes.freeze())
-            .and_then(|bytes| {
-                serde_json::from_slice(&bytes)
-                    .map(Sbom::Spdx)
-                    .or_else(|_| serde_json::from_slice(&bytes).map(Sbom::CycloneDx))
-                    .map_err(|err| anyhow!("Failed to parse document: {err}"))
-            })
+        super::load(model.source_document_id, storage, tx).await
     }
 }
