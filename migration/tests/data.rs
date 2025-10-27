@@ -49,7 +49,7 @@ mod sbom {
                     self,
                     sbom!(async |sbom, model, tx| {
                         // we just pick a random value
-                        let foo = match sbom {
+                        let value = match sbom {
                             SbomDoc::CycloneDx(sbom) => sbom.serial_number,
                             SbomDoc::Spdx(sbom) => {
                                 Some(sbom.document_creation_information.spdx_document_namespace)
@@ -57,11 +57,11 @@ mod sbom {
                             SbomDoc::Other(_) => None,
                         };
 
-                        if let Some(foo) = foo {
+                        if let Some(value) = value {
                             let stmt = Statement::from_sql_and_values(
                                 tx.get_database_backend(),
                                 r#"UPDATE SBOM SET FOO = $1 WHERE SBOM_ID = $2"#,
-                                [foo.into(), model.sbom_id.into()],
+                                [value.into(), model.sbom_id.into()],
                             );
                             tx.execute(stmt).await?;
                         }
