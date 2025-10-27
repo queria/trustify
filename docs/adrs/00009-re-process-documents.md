@@ -28,7 +28,7 @@ any stored values in the database. It therefore is necessary to re-process docum
 This ADR makes the following assumptions:
 
 * All documents are stored in the storage
-* It is expected that the step up upgrading has to be performed by someone
+* It is expected that the step of upgrading has to be performed by someone
 * Running such migrations is expected to take a long time
 * The management of infrastructure (PostgreSQL) is not in the scope of Trustify
 
@@ -83,7 +83,7 @@ during the migration of the schema (e.g. add "if not exist"). In this case, the 
 ## Open items
 
 * [ ] Do we want to support downgrades?
-  * I'd say no. Downgrades could also be handled by keeping a snapshop of the original database.
+  * I'd say no. Downgrades could also be handled by keeping a snapshot of the original database.
 * [ ] How to handle unparsable or failing documents during migration?
   * Pass them in as "unsupported"
 * [ ] Add a version number to the document, tracking upgrades
