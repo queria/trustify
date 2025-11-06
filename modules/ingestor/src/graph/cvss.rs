@@ -1,5 +1,4 @@
-use cvss::version::{VersionV2, VersionV3, VersionV4};
-use cvss::{Cvss, v2_0, v3, v4_0};
+use cvss::Cvss;
 use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, Set};
 use trustify_entity::advisory_vulnerability_score::{self, ScoreType, Severity};
 use uuid::Uuid;
@@ -41,85 +40,14 @@ impl From<ScoreInformation> for advisory_vulnerability_score::ActiveModel {
     }
 }
 
-impl From<(String, v2_0::CvssV2)> for ScoreInformation {
-    fn from((vulnerability_id, score): (String, v2_0::CvssV2)) -> Self {
-        let v2_0::CvssV2 {
-            version,
-            vector_string,
-            severity,
-            base_score,
-            ..
-        } = score;
-
-        Self {
-            vulnerability_id,
-            r#type: match version {
-                VersionV2::V2_0 => ScoreType::V2_0,
-            },
-            vector: vector_string,
-            score: base_score,
-            severity: match severity {
-                None => Severity::None,
-                Some(v2_0::Severity::Low) => Severity::Low,
-                Some(v2_0::Severity::Medium) => Severity::Medium,
-                Some(v2_0::Severity::High) => Severity::High,
-            },
-        }
-    }
-}
-
-impl From<(String, v3::CvssV3)> for ScoreInformation {
-    fn from((vulnerability_id, score): (String, v3::CvssV3)) -> Self {
-        let v3::CvssV3 {
-            version,
-            vector_string,
-            base_severity,
-            base_score,
-            ..
-        } = score;
-
-        Self {
-            vulnerability_id,
-            r#type: match version {
-                VersionV3::V3_0 => ScoreType::V3_0,
-                VersionV3::V3_1 => ScoreType::V3_1,
-            },
-            vector: vector_string,
-            score: base_score,
-            severity: base_severity.into(),
-        }
-    }
-}
-
-impl From<(String, v4_0::CvssV4)> for ScoreInformation {
-    fn from((vulnerability_id, score): (String, v4_0::CvssV4)) -> Self {
-        let v4_0::CvssV4 {
-            version,
-            vector_string,
-            base_severity,
-            base_score,
-            ..
-        } = score;
-
-        Self {
-            vulnerability_id,
-            r#type: match version {
-                VersionV4::V4_0 => ScoreType::V4_0,
-            },
-            vector: vector_string,
-            score: base_score,
-            severity: base_severity.into(),
-        }
-    }
-}
-
 impl From<(String, Cvss)> for ScoreInformation {
     fn from((vulnerability_id, score): (String, Cvss)) -> Self {
-        match score {
-            Cvss::V2(score) => (vulnerability_id, score).into(),
-            Cvss::V3_0(score) => (vulnerability_id, score).into(),
-            Cvss::V3_1(score) => (vulnerability_id, score).into(),
-            Cvss::V4(score) => (vulnerability_id, score).into(),
+        Self {
+            vulnerability_id: vulnerability_id,
+            r#type: ScoreType::from(score.version()),
+            vector: score.vector_string().to_string(),
+            score: score.base_score(),
+            severity: score.base_severity().unwrap_or(cvss::Severity::None).into(),
         }
     }
 }

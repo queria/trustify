@@ -7,7 +7,6 @@ pub use creator::*;
 
 use crate::graph::cvss::ScoreCreator;
 use csaf::Csaf;
-use cvss::v3::CvssV3;
 
 /// Extract scores from a CSAF document
 pub fn extract_scores(csaf: &Csaf, creator: &mut ScoreCreator) {
@@ -18,16 +17,12 @@ pub fn extract_scores(csaf: &Csaf, creator: &mut ScoreCreator) {
         };
 
         for score in vuln.scores.iter().flatten() {
-            if let Some(score) = &score.cvss_v2
-                && let Ok(score) = serde_json::from_value::<cvss::v2_0::CvssV2>(score.clone())
-            {
-                creator.add((vulnerability_id.clone(), score))
-            }
+            let scores_to_process = [score.cvss_v2.as_ref(), score.cvss_v3.as_ref()];
 
-            if let Some(cvss_v3) = &score.cvss_v3
-                && let Ok(cvss) = serde_json::from_value::<CvssV3>(cvss_v3.clone())
-            {
-                creator.add((vulnerability_id.clone(), cvss))
+            for cvss_value in scores_to_process.into_iter().flatten() {
+                if let Ok(cvss) = serde_json::from_value::<cvss::Cvss>(cvss_value.clone()) {
+                    creator.add((vulnerability_id.clone(), cvss));
+                }
             }
         }
     }
